@@ -612,6 +612,9 @@ def _leave_map():
         g = _rp.gid(r["그룹사번"])
         if str(r.get("재직여부")) == "퇴사" and d8(r.get("퇴사일")): put("아이티센클로잇", g, "퇴사", d8(r.get("퇴사일")), None)
         elif d8(r.get("휴직시작일")): put("아이티센클로잇", g, "휴직", d8(r.get("휴직시작일")), d8(r.get("휴직종료일")))
+    for x in _rp.manual():   # 사이트 화면에서 입력한 휴직·퇴사
+        if x["kind"] == "휴직": put(x["corp"], x["gid"], "휴직", x["date"], x["end"])
+        elif x["kind"] == "퇴사": put(x["corp"], x["gid"], "퇴사", x["date"], None)
     return L
 LEAVE = _leave_map()
 def _leave_rows():

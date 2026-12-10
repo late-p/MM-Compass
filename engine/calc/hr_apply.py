@@ -150,8 +150,10 @@ def apply(df, notes, year):
             live = df["제외"].fillna("") == ""
         after = {m: round(float(df.loc[idxs, m].sum()), 4) for m in M}
         diffs = [f"{m} {before[m]:.2f}→{after[m]:.2f}" for m in M if abs(before[m] - after[m]) > 0.004]
+        p0 = df.loc[idxs[0]]
+        who = dict(corp=str(p0["법인"]), gid=_gid(p0["그룹사번"]), org=" · ".join(str(p0[c]) for c in ("본부", "사업부", "팀") if str(p0[c] or "") not in ("", "(직속)", "nan")))
         for n in ns:
             if n["kind"] == "조직이동" and (n not in moves or id(n) in moved_ok or any(r["name"] == name and r["kind"] == "조직이동" and r["date"] == n["date"] for r in res)): continue
-            res.append(dict(ok=True, name=name, kind=n["kind"], date=n["date"], dept=dept, team=str(df.at[idxs[0], "팀"] or df.at[idxs[0], "사업부"] or ""),
+            res.append(dict(who, ok=True, name=name, kind=n["kind"], date=n["date"], dept=dept, team=str(df.at[idxs[0], "팀"] or df.at[idxs[0], "사업부"] or ""),
                             msg=(" · ".join(diffs) if diffs else "인사자료에 이미 같은 값으로 들어 있어 달라지는 것 없음")))
     return df, res

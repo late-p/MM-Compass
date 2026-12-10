@@ -1,5 +1,5 @@
 # 인원 단위 집계: 가동대상(인원별 MM) + 투입(인원별·프로젝트별 MM) + 당월 인사 변동
-import pandas as pd, warnings, datetime as dt
+import pandas as pd, warnings, datetime as dt, json
 from real_data import NP_HEADS
 warnings.filterwarnings("ignore")
 SP = __import__('cfg').WORK
@@ -82,6 +82,19 @@ def _d(x):
     try: return pd.to_datetime(x).date()
     except Exception: return None
 
+def manual():
+    """사이트 화면에서 입력해 가동대상MM에 반영된 입사·퇴사·휴직·복직 (make_target 이 만든 hr_applied.json)
+    휴직의 end = 뒤에 입력한 복직일의 전날 (복직 입력이 없으면 None)"""
+    try: res = json.load(open(SP + "hr_applied.json", encoding="utf-8"))
+    except (OSError, ValueError): return []
+    L = [dict(kind=r["kind"], corp=r["corp"], gid=r["gid"], name=r["name"], org=r["org"], date=_d(r["date"]), end=None)
+         for r in res if r.get("ok") and r.get("kind") in ("입사", "퇴사", "휴직", "복직")]
+    for x in L:
+        if x["kind"] != "휴직": continue
+        back = sorted(y["date"] for y in L if y["kind"] == "복직" and (y["corp"], y["gid"]) == (x["corp"], x["gid"]) and y["date"] > x["date"])
+        if back: x["end"] = back[0] - dt.timedelta(days=1)
+    return L
+
 def events(year=2026, month=None):
     month = month or CUR
     """당월 인사 변동 (입사·퇴사·휴직·복직·전입·전출) — 가동인력목록(클로잇·엔텍 ENT) + 통합인사정보(AX)"""
@@ -141,6 +154,13 @@ def events(year=2026, month=None):
             add("전출", corp_, r_, nd, src_org); add("전입", corp_, r_, nd, dst_org)
     except Exception as ex_:
         print("hr notes events skip:", ex_)
+    # 화면 입력 입사·퇴사·휴직·복직 — 인사자료에 같은 사람의 같은 변동이 이미 있으면 인사자료 것만 표시
+    have = {(e_["kind"], e_["corp"], e_["name"]) for e_ in ev}
+    for x in manual():
+        if not ((lo_q if x["kind"] == "퇴사" else lo) <= x["date"] <= hi) or (x["kind"], x["corp"], x["name"]) in have: continue
+        m9, m10 = tgt.get((x["corp"], x["gid"]), (0.0, 0.0))
+        ev.append(dict(kind=x["kind"], corp=x["corp"], name=x["name"], org=x["org"], date=x["date"], m9=m9, m10=m10,
+                       note=f"~ {x['end']:%Y.%m.%d}" if x["end"] else ""))
     seen = set(); out = []
     for e_ in sorted(ev, key=lambda x: (x["date"], x["kind"])):
         k = (e_["kind"], e_["name"], e_["date"])

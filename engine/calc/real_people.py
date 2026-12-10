@@ -109,7 +109,8 @@ def events(year=2026, month=None):
             if hs and lo <= hs <= hi: add("휴직", corp, r, hs, org, f"~ {he:%Y.%m.%d}" if he else "")
             if he and lo_q <= he < hi: add("복직", corp, r, he + dt.timedelta(days=1), org, "휴직 종료")
             if ai and lo <= ai <= hi and ai != ji: add("전입", corp, r, ai, org)
-            if ao and lo_q <= ao <= hi and ao != qi: add("전출", corp, r, ao + dt.timedelta(days=1) if ao < lo else ao, org)
+            # 전출일이 12/31(연말)이면 '1년 기준 종료일'이 기본값으로 들어온 것 → 실제 전출이 아님 (12월에 거의 모두가 전출로 잡히던 문제)
+            if ao and lo_q <= ao <= hi and ao != qi and ao != dt.date(year, 12, 31): add("전출", corp, r, ao + dt.timedelta(days=1) if ao < lo else ao, org)
     def clo_org(r):
         s = [x for x in str(r["조직"]).split("_")[1:] if x not in ("CLO", "CSO")]
         return " · ".join(dict.fromkeys(s))

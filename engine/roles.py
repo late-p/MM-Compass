@@ -39,18 +39,34 @@ def split_dept(dept):
     p = [x.strip() for x in (dept or "").split("·")]
     return (p + ["", "", "", ""])[:4]   # corp, hq, dv, tm
 
+def _sheet_names(path):
+    """엑셀 전체를 열지 않고 시트 이름만 읽음 (xlsx 안의 목록 파일 하나). 못 읽으면 []"""
+    import zipfile
+    from xml.etree import ElementTree
+    try:
+        with zipfile.ZipFile(path) as z: root = ElementTree.fromstring(z.read("xl/workbook.xml"))
+        return [e.get("name", "").strip() for e in root.iter() if e.tag.endswith("}sheet")]
+    except Exception:
+        return []
+
+def _format_by_names(names):
+    if "AX사업본부" in names: return "ax"
+    if "Platform" in names: return "dx" if "MSP" in names else "platform"   # DX 인력운용 현황: MSP·Platform 시트
+    if any(n.endswith("인력_투입현황MM") for n in names): return "rolling"
+    return None
+
 def _detect_format_raw(path):
     """투입계획 양식 판별: ax / platform / msp / rolling / None"""
+    fmt = _format_by_names(_sheet_names(path))
+    if fmt: return fmt   # 대부분은 시트 이름만으로 끝남 — 큰 파일을 통째로 열면 한 개에 수 초씩 걸림
     import openpyxl
     try:
         wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
     except Exception:
         return None
     try:
-        names = [s.strip() for s in wb.sheetnames]
-        if "AX사업본부" in names: return "ax"
-        if "Platform" in names: return "dx" if "MSP" in names else "platform"   # DX 인력운용 현황: MSP·Platform 시트
-        if any(n.endswith("인력_투입현황MM") for n in names): return "rolling"
+        fmt = _format_by_names([s.strip() for s in wb.sheetnames])
+        if fmt: return fmt
         ws = wb.worksheets[0]
         for r in ws.iter_rows(max_row=4, values_only=True):
             if any(isinstance(c, str) and "MSP" in c and "투입 계획" in c for c in r): return "msp"

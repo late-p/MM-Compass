@@ -108,7 +108,7 @@ lines.append(_sl("전체 가득률", "g")); lines.append(_sl("전체 가득률 (
 lines.append(_sl("대기", "idle", " MM", "MM"))
 from collections import Counter as _C
 _hc = _C(h["kind"] for h in X.HRE)
-if _hc: lines.append(f'{P10 + 1}월 인사 변동 <b>{sum(_hc.values())}건</b> <span class="muted">(' + " · ".join(f"{k} {v}" for k, v in _hc.most_common()) + ")</span>")
+if _hc: lines.append(f'<a class="golink" href="#" data-go="hrslide">{P10 + 1}월 인사 변동 <b>{sum(_hc.values())}건</b> <span class="muted">(' + " · ".join(f"{k} {v}" for k, v in _hc.most_common()) + ") ›</span></a>")
 summary_html = "".join(f"<li>{x}</li>" for x in lines)
 def _rank_items(c):
     """클로잇 = 본부, 엔텍(본부 1개) = 사업부 단위"""
@@ -471,6 +471,8 @@ table.ht tr.hq.hsel td,table.ht tr.sub.hsel2 td{background:#E8EFF8!important}
 body #gdet.on{justify-content:stretch;gap:0}body #gdet.on>div:nth-child(2){flex:1 1 0!important;min-width:0;display:flex;align-items:center;justify-content:center}body #gdet.on>div:nth-child(2) svg{width:100%;max-width:clamp(560px,30vw,1300px)}body #gdet.on>div:nth-child(3){flex:1 1 0;min-width:0}body #gdet.on>div:nth-child(3)>*{width:min(100%,clamp(600px,34vw,1500px));margin-left:auto;margin-right:auto;box-sizing:border-box}
 @media print{#gdet{display:none!important}}
 
+.golink{color:inherit;text-decoration:none;cursor:pointer}.golink:hover{text-decoration:underline}
+
 @media print{.top,.tg,.tip{display:none!important}tr.sub{display:table-row!important}.deck{position:static}.slide{display:block!important;position:static;page-break-after:always;overflow:visible;padding:14mm}
  @page{size:A4 landscape;margin:0} body{background:#fff}}
 """
@@ -485,6 +487,7 @@ document.addEventListener('keydown',e=>{if(['ArrowRight','PageDown',' '].include
  function fit(){if(!matchMedia('screen').matches)return;const w=innerWidth,h=innerHeight;let z=Math.max(Math.min(w/DW,(h-TOP)/DH),w/1900);z=Math.max(1,Math.min(2,z));z=Math.round(z*100)/100;
   document.documentElement.style.setProperty('--u',z>1?'0px':'');tp.style.zoom=z>1?z:'';d.style.top=(TOP*(z>1?z:1))+'px';S.forEach(s=>s.style.zoom=z>1?z:'')}
  fit();addEventListener('resize',fit);document.addEventListener('fullscreenchange',()=>setTimeout(fit,60))})();
+document.querySelectorAll('[data-go]').forEach(a=>a.onclick=e=>{e.preventDefault();go(S.indexOf(document.getElementById(a.dataset.go)))});
 document.getElementById('prev').onclick=()=>go(i-1);document.getElementById('next').onclick=()=>go(i+1);
 const mt=document.getElementById('mtog');if(mt)mt.onclick=()=>{const o=document.body.classList.toggle('show-m');mt.textContent=o?'전월 확정 비교 숨기기':'{ML_JS} 대비 보기'};
 document.getElementById('full').onclick=()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()};
@@ -759,7 +762,7 @@ page = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name
 <section class="slide"><h2>월별 가득률 · 가동률 추이</h2><div class="sub">{X.RA} 실적 · {P10 + 1}월 당월{f' · {X._cf.R(P10 + 2)} 투입계획 기준 예상' if P10 < 11 else ''}{E(X.PROV_TXT)}</div>
 <div class="s3g"><div class="ycg"><div class="ycg-t">연간 추정</div>{GA.sized(GA.pair(min(D["yu"], 100), min(D["yg"], 100), None, None, "yy"), 440)}{GAP_W}</div><div class="s3m"><div class="chart-card" id="cc">{LG}{chart}<div class="tip" id="tip" hidden></div></div><div class="note">그래프의 각 달에 마우스를 올리면 수치와 전월 대비 증감이 나옵니다.</div>{mtab}{year3_html}</div></div><div class="corp-line">{corp_line}</div></section>
 <section class="slide"><h2>대기 인력</h2><div class="fbar"><label><input type="checkbox" id="mex" checked> 사업부장 포함</label><label>직무 {X.job_select("mjob", [p for p in PP.values() if _idle(p)])}</label><label>대기 기간 <select id="mld"><option value="0">전체</option>{"".join(f'<option value="{k}">누적 {k}개월 이상</option>' for k in range(1, 7))}</select></label></div><div class="sub">{P9 + 1}월({"확정" if PM_OK else "잠정"}) 또는 {P10 + 1}월(당월) 대기가 있는 인원 {n_show}명 · 단위 MM · 법인 › 본부 › 사업부 › 팀 · 사업부를 누르면 사람이 펼쳐집니다 {('<button class="tg" id="idold">' + (f'1~{P9}월 펼치기' if P9 > 1 else '1월 펼치기') + '</button>') if K_OLD else ''}<button class="tg" id="idopen">사람까지 모두 펼치기</button><button class="tg" id="idclose">사업부까지만 보기</button></div>{idle_blocks}</section>
-<section class="slide"><h2>인사 변동</h2>
+<section class="slide" id="hrslide"><h2>인사 변동</h2>
 <h3 class="sh">변동 인원 <b>{len(X.HRE)}명</b><small>{P10 + 1}월 입사 · 퇴사 · 휴직 · 복직 · 전배 · 가동대상 영향</small></h3>
 <table class="hrt"><thead><tr><th>유형</th><th class="l">성명</th><th class="l">소속 (변동)</th><th class="l">직무</th><th class="l">직급</th><th>적용일</th><th class="l">가동대상 영향</th></tr></thead><tbody>{hr_rows}</tbody></table>
 <h3 class="sh">휴직 인원 <b>{len(X.LEAVE_ROWS)}명</b><small>당월 이후 휴직 중 · 복직 예정일은 연장 반영 · 가동대상MM</small></h3>

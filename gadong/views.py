@@ -294,21 +294,27 @@ def init_app(app):
         r = g.user["role"]
         return redirect(url_for({"admin": "admin_home", "uploader": "my_home", "viewer": "meeting"}[r]))
 
-    # 그래프 오른쪽 끝(12월) 수치가 그림 테두리에서 잘리지 않게 함 — 저장된 화면에도 재계산 없이 적용
-    _NO_CLIP = "<style>svg.chart,.gtr svg{overflow:visible}</style></head>"
-
-    def _send_meeting(p):
-        """저장된 회의용 화면에서 '당월' 표시와 겹치는 '예상' 글자만 지워 보냄 (재계산 없이 적용)"""
+    def _fix_chart(m):
+        """그래프 1개 보정: 겹친 '예상' 글자 삭제 + 오른쪽 끝 이름표와 중복된 12월 수치 삭제"""
         import re as _re
+        svg = m.group(0)
+        cur = _re.search(r'<text x="([\d.]+)"[^>]*>당월</text>', svg)
+        est = _re.search(r'<text x="([\d.]+)"[^>]*>예상</text>', svg)
+        if cur and est and abs(float(cur[1]) - float(est[1])) < 45: svg = svg.replace(est[0], "")
+        for end in _re.finditer(r'<text x="([\d.]+)"[^>]*>(?:가동률|가득률) ([\d.]+%)</text>', svg):
+            for dup in _re.finditer(r'<text x="([\d.]+)"[^>]*text-anchor="middle"[^>]*>' + _re.escape(end[2]) + '</text>', svg):
+                if abs(float(end[1]) - 12 - float(dup[1])) < 1: svg = svg.replace(dup[0], "", 1)
+        return svg
+
+    def _fix_page(html):
+        """저장된 화면을 보여 줄 때 보정 (재계산 없이 적용). overflow: 12월 수치가 그림 테두리에서 잘리지 않게"""
+        import re as _re
+        html = _re.sub(r"<svg\b.*?</svg>", _fix_chart, html, flags=_re.S)
+        return html.replace("</head>", "<style>svg.chart,.gtr svg{overflow:visible}</style></head>", 1)
+
+    def _send_page(p):
         from flask import Response
-        def fix(m):
-            svg = m.group(0)
-            cur = _re.search(r'<text x="([\d.]+)"[^>]*>당월</text>', svg)
-            est = _re.search(r'<text x="([\d.]+)"[^>]*>예상</text>', svg)
-            if cur and est and abs(float(cur[1]) - float(est[1])) < 45: svg = svg.replace(est[0], "")
-            return svg
-        html = _re.sub(r"<svg\b.*?</svg>", fix, open(p, encoding="utf-8").read(), flags=_re.S)
-        return Response(html.replace("</head>", _NO_CLIP, 1), mimetype="text/html")
+        return Response(_fix_page(open(p, encoding="utf-8").read()), mimetype="text/html")
 
     # ---------------- 회의용 (모든 역할) ----------------
     @app.route("/meeting")
@@ -319,7 +325,7 @@ def init_app(app):
         p = published_path(w["label"], "meeting.html")
         if not p: abort(404)
         db.audit(g.user["username"], "view_meeting", w["label"])
-        return _send_meeting(p)
+        return _send_page(p)
 
     # ---------------- 관리자 대시보드 ----------------
     @app.route("/admin")
@@ -339,7 +345,7 @@ def init_app(app):
         p = published_path(label, page)
         if not p: abort(404)
         if page == "admin.html": return _with_week_select(p, label)
-        return _send_meeting(p)
+        return _send_page(p)
 
     def _with_week_select(p, label):
         """리포트 상단 주차 선택: 게시된 모든 주차로 이동 (같은 달의 1·2주차 등)"""
@@ -351,7 +357,7 @@ def init_app(app):
             opts = "".join(f'<option value="{w["label"]}"{" selected" if w["label"] == label else ""}>{w["title"]}</option>' for w in ws)
             sel = f'<select aria-label="기준 주차" onchange="location.href=\'../\'+this.value+\'/admin.html\'">{opts}</select>'
             html = _re.sub(r'<select aria-label="기준 주차">.*?</select>', lambda m: sel, html, count=1, flags=_re.S)
-        return Response(html.replace("</head>", _NO_CLIP, 1), mimetype="text/html")
+        return Response(_fix_page(html), mimetype="text/html")
 
     # ---------------- 업로드 ----------------
     @app.route("/upload", methods=["GET", "POST"])
@@ -554,7 +560,7 @@ def init_app(app):
         if page not in ("admin.html", "meeting.html"): abort(404)
         p = draft_path(label, page)
         if not p: abort(404)
-        return send_file(p, mimetype="text/html")
+        return _send_page(p)
 
     # ---------------- 사용자 관리 ----------------
     @app.route("/admin/users", methods=["GET", "POST"])

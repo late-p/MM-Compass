@@ -56,7 +56,8 @@ def line_chart(series, labels, W=1100, H=290, ymin=60, ymax=90, ticks=(60,70,80,
             if cur < n-1: lx0 = X(cur) + step/2
             elif cur > est_from: lx1 = X(cur) - step/2
             else: lx0 = x0 + step
-        if not mini: o.append(f'<text x="{(lx0+lx1)/2:.1f}" y="{padT-10}" font-size="{fs}" fill="#8A94A3" text-anchor="middle" font-weight="600" letter-spacing="1">예상</text>')
+        if not mini and not (cur == est_from == n-1):   # 예상 구간이 당월(마지막 달) 한 칸뿐이면 글자를 둘 자리가 없어 생략
+            o.append(f'<text x="{(lx0+lx1)/2:.1f}" y="{padT-10}" font-size="{fs}" fill="#8A94A3" text-anchor="middle" font-weight="600" letter-spacing="1">예상</text>')
     for tv in ticks:
         o.append(f'<line x1="{padL}" x2="{W-padR}" y1="{Y(tv):.1f}" y2="{Y(tv):.1f}" stroke="#E9EDF2" stroke-dasharray="3 4"/>')
         o.append(f'<text x="{padL-8}" y="{Y(tv)+4:.1f}" font-size="{fs}" fill="#9AA3AF" text-anchor="end">{tv}%</text>')

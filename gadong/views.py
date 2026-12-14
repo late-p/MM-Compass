@@ -294,6 +294,18 @@ def init_app(app):
         r = g.user["role"]
         return redirect(url_for({"admin": "admin_home", "uploader": "my_home", "viewer": "meeting"}[r]))
 
+    def _send_meeting(p):
+        """저장된 회의용 화면에서 '당월' 표시와 겹치는 '예상' 글자만 지워 보냄 (재계산 없이 적용)"""
+        import re as _re
+        from flask import Response
+        def fix(m):
+            svg = m.group(0)
+            cur = _re.search(r'<text x="([\d.]+)"[^>]*>당월</text>', svg)
+            est = _re.search(r'<text x="([\d.]+)"[^>]*>예상</text>', svg)
+            if cur and est and abs(float(cur[1]) - float(est[1])) < 45: svg = svg.replace(est[0], "")
+            return svg
+        return Response(_re.sub(r"<svg\b.*?</svg>", fix, open(p, encoding="utf-8").read(), flags=_re.S), mimetype="text/html")
+
     # ---------------- 회의용 (모든 역할) ----------------
     @app.route("/meeting")
     @login_required("admin", "uploader", "viewer")
@@ -303,7 +315,7 @@ def init_app(app):
         p = published_path(w["label"], "meeting.html")
         if not p: abort(404)
         db.audit(g.user["username"], "view_meeting", w["label"])
-        return send_file(p, mimetype="text/html")
+        return _send_meeting(p)
 
     # ---------------- 관리자 대시보드 ----------------
     @app.route("/admin")
@@ -323,7 +335,7 @@ def init_app(app):
         p = published_path(label, page)
         if not p: abort(404)
         if page == "admin.html": return _with_week_select(p, label)
-        return send_file(p, mimetype="text/html")
+        return _send_meeting(p)
 
     def _with_week_select(p, label):
         """리포트 상단 주차 선택: 게시된 모든 주차로 이동 (같은 달의 1·2주차 등)"""

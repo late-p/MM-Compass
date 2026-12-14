@@ -294,6 +294,9 @@ def init_app(app):
         r = g.user["role"]
         return redirect(url_for({"admin": "admin_home", "uploader": "my_home", "viewer": "meeting"}[r]))
 
+    # 그래프 오른쪽 끝(12월) 수치가 그림 테두리에서 잘리지 않게 함 — 저장된 화면에도 재계산 없이 적용
+    _NO_CLIP = "<style>svg.chart,.gtr svg{overflow:visible}</style></head>"
+
     def _send_meeting(p):
         """저장된 회의용 화면에서 '당월' 표시와 겹치는 '예상' 글자만 지워 보냄 (재계산 없이 적용)"""
         import re as _re
@@ -304,7 +307,8 @@ def init_app(app):
             est = _re.search(r'<text x="([\d.]+)"[^>]*>예상</text>', svg)
             if cur and est and abs(float(cur[1]) - float(est[1])) < 45: svg = svg.replace(est[0], "")
             return svg
-        return Response(_re.sub(r"<svg\b.*?</svg>", fix, open(p, encoding="utf-8").read(), flags=_re.S), mimetype="text/html")
+        html = _re.sub(r"<svg\b.*?</svg>", fix, open(p, encoding="utf-8").read(), flags=_re.S)
+        return Response(html.replace("</head>", _NO_CLIP, 1), mimetype="text/html")
 
     # ---------------- 회의용 (모든 역할) ----------------
     @app.route("/meeting")
@@ -347,7 +351,7 @@ def init_app(app):
             opts = "".join(f'<option value="{w["label"]}"{" selected" if w["label"] == label else ""}>{w["title"]}</option>' for w in ws)
             sel = f'<select aria-label="기준 주차" onchange="location.href=\'../\'+this.value+\'/admin.html\'">{opts}</select>'
             html = _re.sub(r'<select aria-label="기준 주차">.*?</select>', lambda m: sel, html, count=1, flags=_re.S)
-        return Response(html, mimetype="text/html")
+        return Response(html.replace("</head>", _NO_CLIP, 1), mimetype="text/html")
 
     # ---------------- 업로드 ----------------
     @app.route("/upload", methods=["GET", "POST"])
